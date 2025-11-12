@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Space Travels: Help them find their way home</title>
+<style>
+  :root{
+    --width: 900px;
+    --height: 600px;
+    --margin: 60px;
+    --grid-size: 21; /* -10..10 */
+    --bg: #0b1220;
+    --panel: #f7f9fc;
+    --accent: #0b6fb2;
+  }
+  body{
+    margin:0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,#041028 0%, #071431 100%);
+    color: white;
+    display:flex;
+    justify-content:center;
+    padding:24px;
+  }
+  .container{
+    width:calc(var(--width) + 2 * var(--margin));
+    max-width: calc(100% - 40px);
+  }
+  header{
+    text-align:center;
+    margin-bottom: 8px;
+  }
+  h1{
+    margin:0;
+    font-size:28px;
+    font-weight:700;
+    color: #eaf6ff;
+  }
+  .topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:12px;
+    margin-top:8px;
+    margin-bottom:12px;
+  }
+  .directions{
+    text-align:left;
+    max-width:620px;
+    font-size:16px;
+    color:#dceffb;
+    line-height:1.35;
+  }
+  .status{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    justify-content:flex-end;
+    min-width:180px;
+  }
+  .stars{
+    display:flex;
+    gap:6px;
+    align-items:center;
+  }
+  .star{
+    width:28px;height:28px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+  }
+  .star svg{ width:22px;height:22px; }
+  .star.inactive svg{ opacity:0.25; }
+  .panel{
+    background: rgba(255,255,255,0.03);
+    padding:14px;
+    border-radius:10px;
+    box-shadow: 0 8px 30px rgba(3,8,15,0.6);
+    display:flex;
+    gap:14px;
+  }
+  .left{
+    width:var(--width);
+    min-width:280px;
+    position:relative;
+  }
+  canvas{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:8px;
+    display:block;
+    margin:0 auto;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+  .controls{
+    margin-top:10px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    justify-content:center;
+  }
+  .controls button{
+    background:var(--accent);
+    border: none;
+    padding:10px 14px;
+    font-size:15px;
+    color:white;
+    border-radius:8px;
+    cursor:pointer;
+    box-shadow: 0 4px 12px rgba(11,111,178,0.28);
+  }
+  .controls .secondary{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.12);
+    color:#dff1ff;
+  }
+  .question{
+    text-align:center;
+    margin-top:10px;
+    font-size:16px;
+    color:#eaf6ff;
+  }
+  .answerRow{
+    margin-top:8px;
+    display:flex;
+    gap:8px;
+    justify-content:center;
+    align-items:center;
+  }
+  input.coord{
+    width:220px;
+    padding:8px 10px;
+    font-size:15px;
+    border-radius:6px;
+    border:1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.02);
+    color: #e8f8ff;
+  }
+  .feedback{
+    margin-top:10px;
+    min-height:36px;
+    text-align:center;
+    font-weight:600;
+    color:#fff;
+    font-size:15px;
+  }
+  .right{
+    width:260px;
+    min-width:200px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    align-items:center;
+  }
+  .panelCard{
+    width:100%;
+    background: rgba(255,255,255,0.02);
+    border-radius:10px;
+    padding:12px;
+    border:1px solid rgba(255,255,255,0.03);
+    text-align:center;
+  }
+  .levelTitle{
+    font-size:18px;
+    margin-bottom:8px;
+    color:#eaf6ff;
+  }
+  .stat{
+    font-size:14px;
+    color:#d6f1ff;
+  }
+  footer{
+    margin-top:12px;
+    color:#cdeeff;
+    font-size:13px;
+    text-align:center;
+    opacity:0.9;
+  }
+  /* small screens */
+  @media (max-width:980px){
+    .panel{ flex-direction:column; }
+    .right{ width:100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Space Travels: Help them find their way home</h1>
+  </header>
+
+  <div class="topbar">
+    <div class="directions" id="directions">
+      <!-- directions inserted by script -->
+    </div>
+
+    <div class="status">
+      <div style="text-align:right;">
+        <div style="font-size:13px;color:#cfeeff">Level</div>
+        <div id="levelText" style="font-weight:700;font-size:18px;color:#fff">1</div>
+      </div>
+
+      <div class="stars" id="stars">
+        <!-- stars -->
+        <div class="star" data-i="1"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+        <div class="star" data-i="2"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+        <div class="star" data-i="3"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="left" role="main">
+      <canvas id="grid" width="900" height="500"></canvas>
+
+      <div class="controls">
+        <button id="nextProblemBtn">Next Problem</button>
+        <button id="nextLevelBtn">Next Level</button>
+        <button id="returnLevel1Btn" class="secondary" style="display:none;">Return to Level 1</button>
+      </div>
+
+      <div class="question">What are the coordinates of the Earth?</div>
+
+      <div class="answerRow">
+        <input id="coordInput" class="coord" placeholder="Type coordinates like (3, 0)" aria-label="coordinates input"/>
+        <button id="submitBtn" style="background:#2cbe6b">Submit</button>
+      </div>
+
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <div class="right" aria-hidden="false">
+      <div class="panelCard">
+        <div class="levelTitle">Level Info</div>
+        <div class="stat">Current Level: <span id="levelNum">1</span></div>
+        <div class="stat">Correct this level: <span id="correctCount">0</span> / 3</div>
+        <div style="height:8px"></div>
+        
+      </div>
+
+     </div>
+  </div>
+
+  <footer>Good luck — help the astronauts get home!</footer>
+</div>
+
+<script>
+/* --- Game Constants --- */
+const correctSound = new Audio('https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg'); // winning chime
+const incorrectSound = new Audio('https://actions.google.com/sounds/v1/cartoon/boing.ogg'); // losing chime
+const canvas = document.getElementById('grid');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+const MARGIN = 40;
+const GRID_MIN = -10;
+const GRID_MAX = 10;
+const CELLS = GRID_MAX - GRID_MIN; // 20
+const CELL_COUNT = GRID_MAX - GRID_MIN + 1; //21 gridlines
+const CELL_W = (W - 2*MARGIN) / (CELL_COUNT - 1);
+const CELL_H = (H - 2*MARGIN) / (CELL_COUNT - 1);
+
+const directionsEl = document.getElementById('directions');
+const levelNumEl = document.getElementById('levelNum');
+const levelTextEl = document.getElementById('levelText');
+const correctCountEl = document.getElementById('correctCount');
+const feedbackEl = document.getElementById('feedback');
+const coordInput = document.getElementById('coordInput');
+const submitBtn = document.getElementById('submitBtn');
+const nextProblemBtn = document.getElementById('nextProblemBtn');
+const nextLevelBtn = document.getElementById('nextLevelBtn');
+const returnLevel1Btn = document.getElementById('returnLevel1Btn');
+const starsEl = document.getElementById('stars');
+const levelDisplayStars = Array.from(starsEl.querySelectorAll('.star'));
+const directionsText = 'Help the astronauts return to Earth. Type in the coordinates of the Earth in the space at the bottom of the graph in the format (x, y).';
+
+/* --- Game State --- */
+let level = 1;
+let correctCount = 0;
+let earthPos = {x:0,y:0}; // integer coordinates on axis
+let spaceshipStart = {x: 4, y: 4}; // logical grid coords for its static place (not used for animation)
+let animating = false;
+let autoAdvanceTimer = null;
+let showDecorativeSpaceship = true; // controls whether the static spaceship is visible
+
+/* --- UI Setup --- */
+function setDirections(){
+  directionsEl.textContent = directionsText;
+}
+setDirections();
+
+function updateUI(){
+  levelNumEl.textContent = level;
+  levelTextEl.textContent = level;
+  correctCountEl.textContent = correctCount;
+  // update stars: fill up to current level
+  levelDisplayStars.forEach((el, i) => {
+    if (i+1 <= level) el.classList.remove('inactive'); else el.classList.add('inactive');
+  });
+  // Next Level button hidden on level 3
+  nextLevelBtn.style.display = (level < 3) ? 'inline-block' : 'none';
+  returnLevel1Btn.style.display = (level === 3) ? 'inline-block' : 'none';
+  // on level 3 we still show Next Problem
+}
+updateUI();
+
+/* --- Coordinate conversions --- */
+function gridToPixel(coord){ // coord: {x,y} in -10..10
+  const px = MARGIN + (coord.x - GRID_MIN) * CELL_W;
+  const py = H - MARGIN - (coord.y - GRID_MIN) * CELL_H;
+  return {x: px, y: py};
+}
+function pixelToGrid(px, py){
+  const gx = GRID_MIN + (px - MARGIN) / CELL_W;
+  const gy = GRID_MIN + (H - MARGIN - py) / CELL_H;
+  return {x: gx, y: gy};
+}
+
+/* --- Drawing the static grid and static objects (axes, star ticks) --- */
+function drawGrid(){
+  ctx.clearRect(0,0,W,H);
+
+  // background subtle
+  ctx.fillStyle = 'rgba(255,255,255,0.01)';
+  ctx.fillRect(0,0,W,H);
+
+  // draw gridlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for(let i=0;i<CELL_COUNT;i++){
+    const x = MARGIN + i * CELL_W;
+    ctx.beginPath();
+    ctx.moveTo(x, MARGIN);
+    ctx.lineTo(x, H - MARGIN);
+    ctx.stroke();
+
+    const y = MARGIN + i * CELL_H;
+    ctx.beginPath();
+    ctx.moveTo(MARGIN, y);
+    ctx.lineTo(W - MARGIN, y);
+    ctx.stroke();
+  }
+
+  // draw axes thicker
+  const zero = gridToPixel({x:0,y:0});
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 2.6;
+  // x axis
+  ctx.beginPath();
+  ctx.moveTo(MARGIN, zero.y);
+  ctx.lineTo(W - MARGIN, zero.y);
+  ctx.stroke();
+  // y axis
+  ctx.beginPath();
+  ctx.moveTo(zero.x, MARGIN);
+  ctx.lineTo(zero.x, H - MARGIN);
+  ctx.stroke();
+
+  // axis arrows
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath();
+  ctx.moveTo(W - MARGIN, zero.y);
+  ctx.lineTo(W - MARGIN - 10, zero.y - 6);
+  ctx.lineTo(W - MARGIN - 10, zero.y + 6);
+  ctx.closePath(); ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(zero.x, MARGIN);
+  ctx.lineTo(zero.x - 6, MARGIN + 10);
+  ctx.lineTo(zero.x + 6, MARGIN + 10);
+  ctx.closePath(); ctx.fill();
+
+  // ticks and labels
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.font = '12px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for(let v=GRID_MIN; v<=GRID_MAX; v++){
+    if (v === 0) continue;
+    const p = gridToPixel({x:v,y:0});
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(p.x-0.5, zero.y-6, 1, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillText(String(v), p.x, zero.y + 6);
+  }
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for(let v=GRID_MIN; v<=GRID_MAX; v++){
+    if (v === 0) continue;
+    const p = gridToPixel({x:0,y:v});
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(zero.x-6, p.y-0.5, 12, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillText(String(v), zero.x - 8, p.y);
+  }
+
+  // origin label
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.fillText('(0,0)', zero.x - 6, zero.y + 6);
+}
+
+/* --- Draw Earth (dominant circle with simple land) --- */
+function drawEarthAt(coord){
+  const p = gridToPixel(coord);
+  // outer circle with glow
+  ctx.save();
+  const r = Math.min(CELL_W, CELL_H) * 0.9 * 0.9; // big
+  const gradient = ctx.createRadialGradient(p.x - r*0.3, p.y - r*0.3, r*0.2, p.x, p.y, r*1.2);
+  gradient.addColorStop(0, 'rgba(120,200,255,0.95)');
+  gradient.addColorStop(1, 'rgba(15,80,140,0.9)');
+  ctx.beginPath();
+  ctx.fillStyle = gradient;
+  ctx.arc(p.x, p.y, r, 0, Math.PI*2);
+  ctx.fill();
+
+  // simple continents
+  ctx.fillStyle = 'rgba(195, 255, 140, 0.92)';
+  ctx.beginPath();
+  ctx.ellipse(p.x - r*0.15, p.y - r*0.05, r*0.35, r*0.2, -0.4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(p.x + r*0.15, p.y + r*0.2, r*0.22, r*0.12, 0.2, 0, Math.PI*2);
+  ctx.fill();
+
+  // ring highlight
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r-2, 0, Math.PI*2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/* --- Draw a spaceship (simple shape). Drawn centered at a pixel position */
+function drawSpaceshipAtPixel(px, py, scale = 1, color = '#ffd97a'){
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.scale(scale, scale);
+  // body (triangle)
+  ctx.beginPath();
+  ctx.moveTo(0, -12);
+  ctx.lineTo(10, 10);
+  ctx.lineTo(-10, 10);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // cockpit
+  ctx.beginPath();
+  ctx.ellipse(0, -2, 5, 3.5, 0, 0, Math.PI*2);
+  ctx.fillStyle = '#8ed0ff';
+  ctx.fill();
+  ctx.stroke();
+
+  // fins
+  ctx.fillStyle = '#e8b86b';
+  ctx.beginPath();
+  ctx.moveTo(10, 10); ctx.lineTo(16, 16); ctx.lineTo(4, 10); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-10, 10); ctx.lineTo(-16, 16); ctx.lineTo(-4, 10); ctx.closePath(); ctx.fill();
+
+  ctx.restore();
+}
+
+/* --- Initial static spaceship (not animated) placed in a quadrant not on axis --- */
+function chooseSpaceshipStaticPosition(){
+  // pick a quadrant (1..4) randomly and a point with |x| and |y| >=2 and not on axis
+  const q = Math.ceil(Math.random()*4);
+  let x = 0, y = 0;
+  while (x === 0 || y === 0){
+    const rx = Math.floor(Math.random()*8)+2; // 2..9
+    const ry = Math.floor(Math.random()*8)+2;
+    if (q === 1){ x = rx; y = ry; }
+    if (q === 2){ x = -rx; y = ry; }
+    if (q === 3){ x = -rx; y = -ry; }
+    if (q === 4){ x = rx; y = -ry; }
+  }
+  spaceshipStart = {x,y};
+}
+
+/* --- Game logic: place Earth on axis depending on level --- */
+function placeEarthRandom(){
+  // choose integer coordinate on axis, on a grid intersection (i.e., integer)
+  let x=0,y=0;
+  if (level === 1){
+    // x-axis only: y = 0. choose x between -10 and 10 but not 0? It's okay if 0 allowed but Earth on origin might be confusing.
+    const choices = [];
+    for(let v=GRID_MIN; v<=GRID_MAX; v++){ if (v!==0) choices.push(v); }
+    x = choices[Math.floor(Math.random()*choices.length)];
+    y = 0;
+  } else if (level === 2){
+    const choices = [];
+    for(let v=GRID_MIN; v<=GRID_MAX; v++){ if (v!==0) choices.push(v); }
+    y = choices[Math.floor(Math.random()*choices.length)];
+    x = 0;
+  } else if (level === 3){
+    // choose axis randomly
+    if (Math.random() < 0.5){
+      // x axis
+      const choices = [];
+      for(let v=GRID_MIN; v<=GRID_MAX; v++){ if (v!==0) choices.push(v); }
+      x = choices[Math.floor(Math.random()*choices.length)];
+      y = 0;
+    } else {
+      const choices = [];
+      for(let v=GRID_MIN; v<=GRID_MAX; v++){ if (v!==0) choices.push(v); }
+      y = choices[Math.floor(Math.random()*choices.length)];
+      x = 0;
+    }
+  }
+  earthPos = {x,y};
+}
+
+/* --- Render full scene (static elements + Earth + static spaceship) --- */
+function renderStaticScene(){
+  drawGrid();
+  drawEarthAt(earthPos);
+
+  if(showDecorativeSpaceship){
+    const p = gridToPixel(spaceshipStart);
+    drawSpaceshipAtPixel(p.x, p.y, 1.1, '#ffb97a');
+  }
+}
+
+/* --- Animation functions --- */
+function animateShipPath(pathPoints, options = {}, onComplete){
+  // pathPoints is array [{x:...,y:...}] in grid coords (integers allowed or floats)
+  // options.duration in ms
+  if (animating) return;
+  animating = true;
+  const duration = options.duration || 1100;
+  const startTime = performance.now();
+  const trail = []; // store previous positions for trail
+
+  function frame(now){
+    const t = Math.min(1, (now - startTime) / duration);
+    // interpolation along piecewise path: allow linear interpolation across whole polyline
+    // compute total length
+    let totalLen = 0;
+    const segLens = [];
+    for (let i=0;i<pathPoints.length-1;i++){
+      const a = pathPoints[i], b = pathPoints[i+1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const l = Math.hypot(dx,dy);
+      segLens.push(l);
+      totalLen += l;
+    }
+    let dist = t * totalLen;
+    // find which segment
+    let segIndex = 0;
+    while (segIndex < segLens.length && dist > segLens[segIndex]){
+      dist -= segLens[segIndex];
+      segIndex++;
+    }
+    if (segIndex >= segLens.length) segIndex = segLens.length - 1;
+    const a = pathPoints[segIndex], b = pathPoints[segIndex+1];
+    const segL = segLens[segIndex] || 1;
+    const frac = segL === 0 ? 0 : (dist / segL);
+    const cur = {x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac};
+
+    // add to trail
+    trail.push(cur);
+    if(trail.length>15) trail.shift(); // keep last 15 positions
+
+
+    // redraw scene with spaceship at cur
+    drawGrid();
+    drawEarthAt(earthPos);
+    // decorative static spaceship
+    if(showDecorativeSpaceship){
+      const pstat = gridToPixel(spaceshipStart);
+      drawSpaceshipAtPixel(pstat.x, pstat.y, 1.0, '#ffb97a');
+    }
+
+    // draw trail
+    trail.forEach((pos,i)=>{
+      const p = gridToPixel(pos);
+      const alpha = i/trail.length*0.5 + 0.2;
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,255,200,${alpha})`;
+      ctx.ellipse(p.x, p.y, 6, 3, 0, 0, Math.PI*2);
+      ctx.fill();
+    });
+
+
+    // spaceship at cur
+    const pcur = gridToPixel(cur);
+    drawSpaceshipAtPixel(pcur.x, pcur.y, 1.05, '#ffd97a');
+
+    if (t < 1){
+      requestAnimationFrame(frame);
+    } else {
+      animating = false;
+      if (onComplete) onComplete();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* --- Helpers to parse and evaluate input --- */
+function parseInputCoord(text){
+  if (!text) return null;
+  // strip spaces, parentheses, allow "x,y" or "x y"
+  const cleaned = text.trim().replace(/[()]/g,'').replace(/\s+/g,' ');
+  const sep = cleaned.includes(',') ? ',' : ' ';
+  const parts = cleaned.split(sep).map(s=>s.trim()).filter(s=>s.length>0);
+  if (parts.length !== 2) return null;
+  const x = parseInt(parts[0], 10);
+  const y = parseInt(parts[1], 10);
+  if (Number.isNaN(x) || Number.isNaN(y)) return null;
+  if (x < GRID_MIN || x > GRID_MAX || y < GRID_MIN || y > GRID_MAX) return null;
+  return {x,y};
+}
+
+/* --- Feedback and flow control --- */
+function showFeedback(message, color = '#fff'){
+  feedbackEl.style.color = color;
+  feedbackEl.textContent = message;
+}
+
+function playCorrectSound() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.2, ctx.currentTime);
+  gain.connect(ctx.destination);
+
+  const notes = [880, 1040, 1240]; // three ascending notes (Hz)
+  const duration = 0.2; // each note 200ms
+  let startTime = ctx.currentTime;
+
+  notes.forEach((freq) => {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+    osc.connect(gain);
+    osc.start(startTime);
+    osc.stop(startTime + duration);
+    startTime += duration; // next note plays after previous
+  });
+}
+
+function playWrongSound() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.2, ctx.currentTime);
+  gain.connect(ctx.destination);
+
+  // Classic "defeat/failure" sound: descending two notes
+  const notes = [440, 220]; // Hz
+  const duration = 0.3; // 300ms each
+  let startTime = ctx.currentTime;
+
+  notes.forEach(freq => {
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, startTime);
+    osc.connect(gain);
+    osc.start(startTime);
+    osc.stop(startTime + duration);
+    startTime += duration;
+  });
+}
+
+
+function handleSubmit(){
+  if (animating) return;
+  const raw = coordInput.value.trim();
+  const parsed = parseInputCoord(raw);
+  if (!parsed){
+    showFeedback('Please type integer coordinates in the format (x, y).', '#ffdede');
+    return;
+  }
+
+  // if level1, earth y should be 0; level2 x=0; level3 either
+  const correct = (parsed.x === earthPos.x && parsed.y === earthPos.y);
+  const swapped = (parsed.x === earthPos.y && parsed.y === earthPos.x);
+  if (correct){
+    // correct answer: positive feedback & spaceship animation from origin to Earth moving across the axis that the Earth is on.
+    showFeedback('Great job! Thank you for helping the astronauts return to Earth.', '#bff0c9');
+    playCorrectSound(); // <— new beep
+
+    showDecorativeSpaceship = false;
+    renderStaticScene(); // redraw scene without original spaceship
+
+    // spaceship appears at origin then move to Earth across the axis the Earth is on.
+    const origin = {x:0,y:0};
+    let path;
+    if (earthPos.y === 0){
+      // Earth on x-axis -> move along x only
+      path = [origin, {x: earthPos.x, y: 0}];
+    } else {
+      // Earth on y-axis -> move along y only
+      path = [origin, {x: 0, y: earthPos.y}];
+    }
+
+    animateShipPath(path, {duration: 2000}, () => {
+      // increment correctCount and maybe auto advance after delay
+      correctCount++;
+      correctCountEl.textContent = correctCount;
+      // small delay to allow student to read congratulations before auto-advancing
+      if (correctCount >= 3){
+        autoAdvanceTimer = setTimeout(() => {
+          advanceLevel();
+        }, 1600);
+      }
+    });
+  } else if (swapped){
+    showFeedback('You are close. You have the correct numbers but in the wrong order. Correct answer: (' + earthPos.x + ', ' + earthPos.y + ')', '#fff0b3');
+    playWrongSound(); // <--- new chime
+    showDecorativeSpaceship = false;
+    renderStaticScene(); // redraw scene without original spaceship
+    // spaceship appears at origin and then move to the incorrect coordinates typed by the player (their swapped values), moving across the gridlines.
+    const origin = {x:0,y:0};
+    const target = parsed;
+    // For swapped case, move directly (diagonal acceptable) to the incorrect coordinates
+    const path = [origin, target];
+    animateShipPath(path, {duration:2000});
+  } else {
+    showFeedback('Sorry, the correct coordinates for the Earth are (' + earthPos.x + ', ' + earthPos.y + ')', '#ffdede');
+    playWrongSound(); // <--- new chime
+    showDecorativeSpaceship = false;
+    renderStaticScene(); // redraw scene without original spaceship
+    // spaceship appears at origin and then should move to the incorrect coordinates that the player typed in,
+    // moving across the x-axis first to the x-coordinate of the player’s coordinate pair and then up/down according to the y-coordinate.
+    const origin = {x:0,y:0};
+    const mid = {x: parsed.x, y: 0};
+    const target = parsed;
+    const path = [origin, mid, target];
+    animateShipPath(path, {duration:2000});
+  }
+}
+
+/* --- Level transitions --- */
+function startLevel(n){
+  level = n;
+  correctCount = 0;
+  clearTimeout(autoAdvanceTimer);
+  setDirections();
+  updateUI();
+  showDecorativeSpaceship = true;
+  chooseSpaceshipStaticPosition();
+  placeEarthRandom();
+  renderStaticScene();
+  coordInput.value = '';
+  feedbackEl.textContent = '';
+}
+
+function nextProblem(){
+  clearTimeout(autoAdvanceTimer);
+  coordInput.value = '';
+  feedbackEl.textContent = '';
+  placeEarthRandom();
+  chooseSpaceshipStaticPosition(); // make decorative spaceship different each time
+  showDecorativeSpaceship = true;
+  renderStaticScene();
+}
+
+function advanceLevel(){
+  if (level < 3){
+    startLevel(level + 1);
+  } else {
+    // Level 3: maybe show message
+    showFeedback('You have finished Level 3 — great work!', '#cdefff');
+  }
+}
+
+/* --- Wire up events --- */
+submitBtn.addEventListener('click', handleSubmit);
+coordInput.addEventListener('keydown', (e)=>{
+  if (e.key === 'Enter') handleSubmit();
+});
+nextProblemBtn.addEventListener('click', ()=>{
+  nextProblem();
+});
+nextLevelBtn.addEventListener('click', ()=>{
+  // go to next level even if not 3 correct
+  advanceLevel();
+});
+returnLevel1Btn.addEventListener('click', ()=>{
+  startLevel(1);
+});
+
+/* --- Initialize --- */
+startLevel(1);
+
+/* --- Accessibility: allow keyboard focus visible --- */
+document.addEventListener('keydown', (e)=>{
+  // quick keys: N for new problem, L for next level, R return level 1
+  if (e.key.toLowerCase() === 'n'){ nextProblem(); }
+  if (e.key.toLowerCase() === 'l'){ if (level < 3) advanceLevel(); }
+  if (e.key.toLowerCase() === 'r'){ startLevel(1); }
+});
+</script>
+</body>
+</html>
